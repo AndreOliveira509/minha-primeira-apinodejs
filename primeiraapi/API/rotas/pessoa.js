@@ -4,135 +4,90 @@ const express = require('express');
 // Criar o objeto router, responsável por gerenciar nossas rotas
 const router = express.Router();
 
-// Importar a conexão com o banco de dados
-const pool = require('../conexao/conexao');
+// VETOR, ÍNDICE PARA CADASTRO E ROTAS
+// Vetor de pessoas com código, nome, idade e cidade
+let pessoas = [
+  { "codigo": 1, "nome": "Ana Souza", "idade": 28, "cidade": "São Paulo" },
+  { "codigo": 2, "nome": "Bruno Oliveira", "idade": 34, "cidade": "Rio de Janeiro" },
+  { "codigo": 3, "nome": "Carla Mendes", "idade": 22, "cidade": "Belo Horizonte" },
+  { "codigo": 4, "nome": "Diego Lima", "idade": 40, "cidade": "Curitiba" },
+  { "codigo": 5, "nome": "Eduarda Costa", "idade": 30, "cidade": "Porto Alegre" },
+  { "codigo": 6, "nome": "Felipe Rocha", "idade": 26, "cidade": "Brasília" },
+  { "codigo": 7, "nome": "Gabriela Martins", "idade": 31, "cidade": "Recife" },
+  { "codigo": 8, "nome": "Henrique Silva", "idade": 29, "cidade": "Fortaleza" },
+  { "codigo": 9, "nome": "Isabela Ferreira", "idade": 25, "cidade": "Salvador" },
+  { "codigo": 10, "nome": "João Pedro Ramos", "idade": 33, "cidade": "Natal" }
+];
 
-// Rota para listar todas as pessoas
-router.get('/', async (req, res) => {
-  try {
-    const [rows] = await pool.query('SELECT * FROM pessoas');
-    res.status(200).json(rows);
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao buscar pessoas', erro: error.message });
-  }
+// Índice cadastro
+let indicePessoa = 11;
+
+// GET / - Lista todas as pessoas do vetor
+router.get('/', (req, res) => {
+  res.status(200).json(pessoas);
 });
 
-// Rota para buscar uma pessoa pelo codigo
-router.get('/:codigo', async (req, res) => {
+// GET /:codigo - Busca uma pessoa pelo código
+router.get('/:codigo', (req, res) => {
   const codigo = parseInt(req.params.codigo);
+  const pessoa = pessoas.find(obj => obj.codigo == codigo);
 
-  try {
-    const [rows] = await pool.query('SELECT * FROM pessoas WHERE codigo = ?', [codigo]);
-
-    if (rows.length > 0) {
-      res.status(200).json(rows[0]);
-    } else {
-      res.status(404).json({ mensagem: 'Pessoa não encontrada' });
-    }
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao buscar pessoa', erro: error.message });
+  if (pessoa) {
+    res.status(200).json(pessoa);
+  } else {
+    res.status(404).json({ message: 'Pessoa nao encontrada' });
   }
-});
+})
 
-// Rota para cadastrar pessoas   
-router.post('/', async (req, res) => {
+// POST / - Cadastra nova pessoa no vetor
+router.post('/', (req, res) => {
   const { nome, idade, cidade } = req.body;
 
   if (!nome || !idade || !cidade) {
     return res.status(400).json({ mensagem: "Nome, idade e cidade são obrigatórios." });
   }
 
-  try {
-    const [result] = await pool.query(
-      'INSERT INTO pessoas (nome, idade, cidade) VALUES (?, ?, ?)',
-      [nome, idade, cidade]
-    );
+  const novaPessoa = {
+    codigo: indicePessoa++,
+    nome,
+    idade,
+    cidade
+  };
 
-    const novaPessoa = {
-      codigo: result.insertId,
-      nome,
-      idade,
-      cidade
-    };
-
-    res.status(201).json(novaPessoa);
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao cadastrar pessoa', erro: error.message });
-  }
+  pessoas.push(novaPessoa);
+  res.status(201).json(novaPessoa);
 });
 
-// Rota para atualizar todas as informações de uma pessoa
-router.put('/:codigo', async (req, res) => {
+// PUT /:codigo - Atualiza pessoa no vetor
+router.put('/:codigo', (req, res) => {
   const codigo = parseInt(req.params.codigo);
+  const indice = pessoas.findIndex(p => p.codigo === codigo);
+
+  if (indice == -1) {
+    return res.status(404).json({ mensagem: 'Pessoa não encontrada.' });
+  }
+
   const { nome, idade, cidade } = req.body;
 
   if (!nome || !idade || !cidade) {
-    return res.status(400).json({ mensagem: 'Nome, idade e cidade são obrigatórios para PUT.' });
+    return res.status(400).json({ mensagem: 'Nome, idade e cidade são obrigatórios.' });
   }
 
-  try {
-    const [result] = await pool.query(
-      'UPDATE pessoas SET nome = ?, idade = ?, cidade = ? WHERE codigo = ?',
-      [nome, idade, cidade, codigo]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ mensagem: 'Pessoa não encontrada.' });
-    }
-
-    res.status(200).json({ codigo, nome, idade, cidade });
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao atualizar pessoa', erro: error.message });
-  }
+  pessoas[indice] = { codigo, nome, idade, cidade };
+  res.status(200).json(pessoas[indice]);
 });
 
-// Rota para atualizar parcialmente as informações de uma pessoa
-router.patch('/:codigo', async (req, res) => {
+// DELETE /:codigo - Remove pessoa do vetor
+router.delete('/:codigo', (req, res) => {
   const codigo = parseInt(req.params.codigo);
-  const { nome, idade, cidade } = req.body;
+  const indice = pessoas.findIndex(p => p.codigo === codigo);
 
-  try {
-    // Primeiro, buscar os dados atuais
-    const [rows] = await pool.query('SELECT * FROM pessoas WHERE codigo = ?', [codigo]);
-
-    if (rows.length === 0) {
-      return res.status(404).json({ mensagem: 'Pessoa não encontrada.' });
-    }
-
-    const pessoaAtual = rows[0];
-    const novosDados = {
-      nome: nome !== undefined ? nome : pessoaAtual.nome,
-      idade: idade !== undefined ? idade : pessoaAtual.idade,
-      cidade: cidade !== undefined ? cidade : pessoaAtual.cidade
-    };
-
-    await pool.query(
-      'UPDATE pessoas SET nome = ?, idade = ?, cidade = ? WHERE codigo = ?',
-      [novosDados.nome, novosDados.idade, novosDados.cidade, codigo]
-    );
-
-    res.status(200).json({ codigo, ...novosDados });
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao atualizar pessoa', erro: error.message });
+  if (indice == -1) {
+    return res.status(404).json({ mensagem: 'Pessoa não encontrada.' });
   }
+
+  pessoas.splice(indice, 1);
+  res.status(200).json({ mensagem: 'Pessoa removida com sucesso.' });
 });
 
-// Rota DELETE - Remover pessoa pelo código
-router.delete('/:codigo', async (req, res) => {
-  const codigo = parseInt(req.params.codigo);
-
-  try {
-    const [result] = await pool.query('DELETE FROM pessoas WHERE codigo = ?', [codigo]);
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ mensagem: 'Pessoa não encontrada.' });
-    }
-
-    res.status(200).json({ mensagem: 'Pessoa removida com sucesso.' });
-  } catch (error) {
-    res.status(500).json({ mensagem: 'Erro ao remover pessoa', erro: error.message });
-  }
-});
-
-// Exportar rotas
 module.exports = router;

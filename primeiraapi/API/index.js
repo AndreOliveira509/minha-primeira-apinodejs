@@ -1,28 +1,22 @@
-// importando o express
 const express = require('express');
-
-// Importa o cors
 const cors = require('cors');
-
-// criando a instancia do app express
 const app = express();
 
-// Importa a conexão com o banco de dados
-const db = require('../conexao/conexao');
+// Importar as rotas
+const pessoaRouter = require('./rotas/pessoa');      // Lógica de Vetor
+const pessoaMysqlRouter = require('./rotas/pessoamysql'); // Lógica de Banco de Dados
 
-// Habilitar o CORSconst db = require('../conexao/conexao');
 app.use(cors());
-
-// Habilitar o uso de JSON no corpo das requisições
 app.use(express.json());
 
-// Importa as rotas definidas em pessoamysql.js
-const pessoaRouter = require('./rotas/pessoamysql');
-
-// Usa o router definido para o caminho "/pessoa"
+// Rota para o Vetor (Em Memória)
 app.use('/pessoa', pessoaRouter);
 
-// Iniciar o servidor
+// Rota para o MySQL (Banco de Dados)
+app.use('/pessoamysql', pessoaMysqlRouter);
+
 app.listen(8080, () => {
     console.log('Servidor rodando na porta 8080');
+    console.log('Vetor: http://localhost:8080/pessoa');
+    console.log('MySQL: http://localhost:8080/pessoamysql');
 });
